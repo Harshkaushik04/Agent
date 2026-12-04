@@ -25,6 +25,7 @@ import { WebSocketServer } from "ws";
 import * as CustomTypes from './types.js';
 import path from 'path';
 import { fileURLToPath } from "url";
+import crypto from "crypto";
 const wss = new WebSocketServer({ port: 8080 });
 let usernameToWebSocket = new Map();
 let webSocketToUsername = new Map();
@@ -457,10 +458,8 @@ app.post("/load-history-titles", (req, res) => __awaiter(void 0, void 0, void 0,
     // const custom_req=req as CustomTypes.loadHistoryTitlesRequest
     //@ts-ignore
     let username = req.decrypted_username;
-    let model = req.body.model;
     let historyTitles = yield HistoryModel.find({
-        username: username,
-        model: model
+        username: username
     }, "title");
     let len = historyTitles.length;
     let titlesList = [];
@@ -490,20 +489,24 @@ app.post("/load-new-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
         throw new Error("chat number row in HistoryModel does not exist");
     }
     let num_chats = user_row.num_chats;
+    const sessionId = crypto.randomUUID();
     yield HistoryModel.create({
         username: username,
         model: model,
-        title: `title${num_chats + 1}`
+        title: `title${num_chats + 1}`,
+        sessionId: sessionId
     });
     yield CompleteHistoryModel.create({
         username: username,
         model: model,
-        title: `title${num_chats + 1}`
+        title: `title${num_chats + 1}`,
+        sessionId: sessionId
     });
     yield WorkingMemoryModel.create({
         username: username,
         model: model,
         title: `title${num_chats + 1}`,
+        sessionId: sessionId,
         chat_history: [],
         previous_actions_and_logs: [],
         final_goal: "",
@@ -789,6 +792,17 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
         valid: true
     });
 }));
+app.get("/list-available-models", (req, res) => {
+    let models_list = ["deepseek-v4.1-flash-1017-high", "deepseek-v4.1-flash-1017-max", "deepseek-v4.1-flash-1017-medium",
+        "deepseek-v4.1-flash-1017-low", "deepseek-v4.1-flash-1017-high", "Qwen3.5-9B-Q4_K_M"
+    ];
+    let default_model = models_list[0];
+    return res.json({
+        valid: true,
+        default_model: default_model,
+        models_list: models_list
+    });
+});
 function initialiseWorkingMemory(user_message) {
     const state = {
         chat_history: [{

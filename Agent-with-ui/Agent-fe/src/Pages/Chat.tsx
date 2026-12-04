@@ -2,6 +2,7 @@ import { useState, useEffect} from "react";
 import './../App.css'
 import axios from "axios"
 import { useChat } from "../hooks/useChat";
+import { useModel } from "../hooks/useModel"
 import * as CustomTypes from '../types'
 import { useHtmlTextAreaRef } from "../hooks/useHtmlTextAreaRef";
 import { useWebSocket } from "../hooks/useWebSocket";
@@ -15,10 +16,15 @@ function Chat() {
     const setHistoryTitles:React.Dispatch<React.SetStateAction<string[]>>=ctx.setHistoryTitles
     const historyTitles:string[]=ctx.historyTitles
     const historyChat:CustomTypes.completeMessageType[]=ctx.historyChat
+    const modelCtx=useModel()
+    const defaultModel:string=modelCtx.defaultModel
+    const setDefaultModel:React.Dispatch<React.SetStateAction<string>>=modelCtx.setDefaultModel
+    const modelsList:string[]=modelCtx.modelsList
+    const setModelsList:React.Dispatch<React.SetStateAction<string[]>>=modelCtx.setModelsList
+    const selectedModel:string=modelCtx.selectedModel
+    const setSelectedModel:React.Dispatch<React.SetStateAction<string>>=modelCtx.setSelectedModel
     async function loadHistoryTitles(model:string="DeepSeek-R1-Distill-Qwen-7B-Q4_K_M"){
-        const res=await axios.post<CustomTypes.loadHistoryTitlesType>("http://localhost:3000/load-history-titles",{
-          model:model
-        },{
+        const res=await axios.post<CustomTypes.loadHistoryTitlesType>("http://localhost:3000/load-history-titles",{},{
           headers:{
             token:localStorage.getItem("token")
           }
@@ -28,6 +34,23 @@ function Chat() {
           return;
         }
         setHistoryTitles(res.data.titles);
+    }
+
+    async function loadAvailableModels(){
+      console.log("[loadAvailableModels]")
+      const res= await axios.get<CustomTypes.loadAvailableModelsType>("http://localhost:3000/list-available-models",{
+        headers:{
+          token:localStorage.getItem("token")
+        }
+      })
+      console.log(`res.data.valid:${res.data.valid}`)
+      if(!res.data.valid){
+        Navigate("/login")
+        return;
+      }
+      setDefaultModel(res.data.default_model)
+      setModelsList(res.data.models_list)
+      setSelectedModel(res.data.default_model)
     }
 
     async function loadNewChat(model:string="DeepSeek-R1-Distill-Qwen-7B-Q4_K_M"){
@@ -64,7 +87,9 @@ function Chat() {
         socket?.send(JSON.stringify(json_msg))
     }
     useEffect(()=>{
+      console.log("[entered useEffect of Chat()]")
       loadHistoryTitles()
+      loadAvailableModels()
       const setHistoryChat:React.Dispatch<React.SetStateAction<CustomTypes.completeMessageType[]>>=ctx.setHistoryChat
       const local_token=localStorage.getItem("token")
       if(!local_token){
@@ -124,8 +149,8 @@ function Chat() {
     },[socket])
 
   return (
-    <div style={{color:"yellow",display:"flex"}}>
-      <div><ScrollBoxWithClickableBoxesAndToggleBar width={"7vw"} height={"95vh"} titles={historyTitles}/>
+    <div style={{color:"yellow",display:"flex", alignItems:"flex-start"}}>
+      <div><ScrollBoxWithClickableBoxHistoryTitleesAndToggleBar width={"7vw"} height={"87vh"} titles={historyTitles}/>
       <button style={{width:80,height:40}}
       onClick={async()=>{await loadNewChat()}}>New Chat</button>
       <button style={{width:80,height:40}}
@@ -160,12 +185,12 @@ function ScrollBoxWithContentAndSearchBar({ width1 = 300, height1 = "100vh", wid
       display:"flex",
       paddingTop:30,
       justifyContent:"center"
-    }}><SearchBar placeholder="Conversation-model" width={width2} height={height2}/></div>
+    }}><SearchBarWithModelSwitcher placeholder="Conversation-model" width={width2} height={height2}/></div>
     </div>
   );
 }
 
-function ScrollBoxWithClickableBoxesAndToggleBar({ width = 300, height = "100vh",titles}:CustomTypes.sideBarType) {
+function ScrollBoxWithClickableBoxHistoryTitleesAndToggleBar({ width = 300, height = "100vh",titles}:CustomTypes.sideBarType) {
   const [removeSideBar,setRemoveSideBar]=useState(false);
   function toggle(){
     setRemoveSideBar(removeSideBar=>!removeSideBar)
@@ -207,25 +232,27 @@ function ScrollBoxWithClickableBoxesAndToggleBar({ width = 300, height = "100vh"
             textOverflow: "ellipsis",
           }}
         >
-          <ClickableBox title={content} color="white"/>
+          <ClickableBoxHistoryTitle title={content} color="white"/>
         </div>
       ))}
     </div>
   );
 }
 
-function ClickableBox({ title,color }:CustomTypes.boxType) {
+function ClickableBoxHistoryTitle({ title,color }:CustomTypes.boxType) {
   const ctx=useChat()
   const Navigate=ctx.Navigate
   const setHistoryChat=ctx.setHistoryChat
   const setHistoryTitles=ctx.setHistoryTitles
+  const modelCtx=useModel()
+  const selectedModel=modelCtx.selectedModel
   async function handleClickHistory(title:string){
     // console.log("hi")
     const res=await axios.get<CustomTypes.clickHistoryType>("http://localhost:3000/click-history",
     {
       headers:{
         token:localStorage.getItem("token"),
-        model:localStorage.getItem("model"),
+        model:selectedModel,
         chat_number:Number(title.match(/\d+$/)![0])
       }
     }) 
@@ -257,7 +284,7 @@ function ClickableBox({ title,color }:CustomTypes.boxType) {
       {
         headers:{
           token:localStorage.getItem("token"),
-          model:localStorage.getItem("model"),
+          model:selectedModel,
           chat_number:Number(title.match(/\d+$/)![0])
         }
       }
@@ -267,7 +294,7 @@ function ClickableBox({ title,color }:CustomTypes.boxType) {
       return;
     }
     localStorage.setItem("chat_number",String(res.data.chat_number));
-    const storedModel=localStorage.getItem("model")
+    const storedModel=selectedModel
     if(!storedModel){
       throw new Error("model parameter doesnt exist in local storage")
     }
@@ -401,8 +428,10 @@ function SearchBar({
   height = "40px" // Default  minimum height
 }:CustomTypes.searchBarType) {
   const ctx=useChat()
+  const modelCtx=useModel()
   const Navigate=ctx.Navigate
   const setHistoryChat=ctx.setHistoryChat
+  const selectedModel:string=modelCtx.selectedModel
   const [whetherMessageSent,setWhetherMessageSent]=useState(false);
   const [value, setValue] = useState("");
   const {textareaRef,getTextAreaRefCurrent}=useHtmlTextAreaRef()
@@ -441,7 +470,7 @@ function SearchBar({
         setValue("");
         const res=await axios.post<CustomTypes.sendMessageType>("http://localhost:3000/send-message",{
           message:value,
-          model:localStorage.getItem("model"),
+          model:selectedModel,
           chat_number:localStorage.getItem("chat_number")
         },
         {
@@ -453,7 +482,7 @@ function SearchBar({
       {
         headers:{
         token:localStorage.getItem("token"),
-        model:localStorage.getItem("model"),
+        model:selectedModel,
         chat_number:localStorage.getItem("chat_number")
       }})
         if(!res1.data.valid){
@@ -540,4 +569,214 @@ function SearchBar({
     </div>
   );
 }
+
+function SearchBarWithModelSwitcher({ 
+  placeholder = "Conversation-model",
+  width = "480px",
+  height = "40px" // Default  minimum height
+}:CustomTypes.searchBarType) {
+  const ctx=useChat()
+  const Navigate=ctx.Navigate
+  const setHistoryChat=ctx.setHistoryChat
+  const [whetherMessageSent,setWhetherMessageSent]=useState(false);
+  const [value, setValue] = useState("");
+  const {textareaRef,getTextAreaRefCurrent}=useHtmlTextAreaRef()
+  const modelCtx=useModel()
+  const defaultModel:string=modelCtx.defaultModel
+  const setDefaultModel:React.Dispatch<React.SetStateAction<string>>=modelCtx.setDefaultModel
+  const modelsList:string[]=modelCtx.modelsList
+  const setModelsList:React.Dispatch<React.SetStateAction<string[]>>=modelCtx.setModelsList
+  const selectedModel:string=modelCtx.selectedModel
+  useEffect(() => {
+    const textarea = getTextAreaRefCurrent();
+    
+    // Reset height to auto to get the correct scrollHeight
+    textarea.style.height = "auto"; 
+    
+    const lineHeight = 20;          
+    const maxLines = 10;
+
+    const scrollHeight = textarea.scrollHeight;
+    const maxHeight = lineHeight * maxLines;
+
+    // Set the new height
+    textarea.style.height = Math.min(scrollHeight, maxHeight) + "px";
+    
+    // Handle scrollbar visibility
+   textarea.style.overflowY = scrollHeight > maxHeight ? "auto" : "hidden";
+    
+  }, [value]);
+  async function sendMessage(){
+        setWhetherMessageSent(true);
+        const userMessage:CustomTypes.completeMessageType={
+            role:"user",
+            content:value,
+            before_think:"",
+            after_think:"",
+            messageType:"normal",
+            timestamp:new Date(Date.now())
+          }
+        setHistoryChat((prev:CustomTypes.completeMessageType[])=>{
+          return [...prev,userMessage]
+        });
+        setValue("");
+        const res=await axios.post<CustomTypes.sendMessageType>("http://localhost:3000/send-message",{
+          message:value,
+          model:selectedModel,
+          chat_number:localStorage.getItem("chat_number")
+        },
+        {
+          headers:{
+          token:localStorage.getItem("token")
+        }})
+        if(!res.data.valid) Navigate("/login");
+        const res1=await axios.get<CustomTypes.updateChatType>("http://localhost:3000/update-chat",
+      {
+        headers:{
+        token:localStorage.getItem("token"),
+        model:selectedModel,
+        chat_number:localStorage.getItem("chat_number")
+      }})
+        if(!res1.data.valid){
+          Navigate("/login")
+          return;
+        }
+        console.log(`res1.data.value_json:${res1.data.value_json}`)
+        setHistoryChat(res1.data.value_json);
+        setWhetherMessageSent(false);
+    }
+    function stopMessage(){
+        setWhetherMessageSent(false);
+    }
+
+  return (
+    <div style={{
+      display:"flex",
+      flexDirection:"row"
+    }}>
+    <div
+      style={{
+        // --- UPDATED LAYOUT TO GROW UPWARDS ---
+        position:"relative",
+        bottom: "30px",         // Anchors it to the bottom
+        // left: "50%",            // Centers it horizontally
+        // transform: "translateX(-50%)", // Centers it horizontally
+        zIndex: 1000,           // Ensures it stays on top of other content
+        // -------------------------------------
+
+        width: width,        
+        minHeight: height,   
+        
+        display: "flex",
+        alignItems: "center", 
+        backgroundColor: "#808080",
+        borderRadius: "30px",
+        padding: "6px 10px",
+        gap: "8px",
+      }}
+    >
+      {/* LEFT ICON */}
+      <img 
+        src="/search.svg"
+        alt="search"
+        style={{ width: 16, height: 16 }}
+      />
+
+      {/* TEXTAREA */}
+      <textarea
+        ref={textareaRef}
+        value={value}
+        rows={1}
+        placeholder={placeholder}
+        onChange={(e) => setValue(e.target.value)}
+        style={{
+          flex: 1,
+          border: "none",
+          outline: "none",
+          fontSize: "14px",
+          background: "transparent",
+          resize: "none",
+          overflowY: "hidden",
+          padding: 0,
+          
+          lineHeight: "20px", 
+          minHeight: "20px",
+          
+          boxSizing: "content-box", 
+          margin: 0,
+        }}
+      />
+
+      {/* RIGHT ICON */}
+      {whetherMessageSent ? (
+        <img
+          src="/stop.png"
+          alt="stop"
+          style={{ width: 18, height: 18, cursor: "pointer" }} 
+          onClick={()=>{setWhetherMessageSent(false)}}
+        />
+      ) : (
+        <img
+          src="/send.png"
+          alt="send"
+          style={{ width: 18, height: 18, cursor: "pointer" }}
+          onClick={async ()=>{await sendMessage()}}
+        />
+      )}
+    </div>
+    <DropDownMenu width="20px" height="5px" default_option={defaultModel} all_options={modelsList}/>
+    </div>
+  );
+}
+
+function DropDownMenu({width="20px",height="5px",default_option,all_options}:CustomTypes.dropDownMenuType){
+  let [dropDownOpen,setDropDownOpen]=useState<boolean>(false);
+  return(<div>
+    <div className="dropdown-whole" style={{
+      position:"relative",
+      display:'flex',
+      flexDirection:'column'
+    }}>
+      <span className="dropdown-main" style={{
+        width:'fit-content',
+        padding:'2px',
+        cursor:"pointer"
+      }} onClick={()=>{setDropDownOpen(prev=>!prev)}}>{default_option}</span>
+      <div className="dropdown-content" style={{
+        position:"absolute",
+        bottom:'100%'
+      }}>
+        {all_options.map((option)=>{
+        return((dropDownOpen)&&<ClickableBoxModel title={option} color="white"/>)
+      })}
+      </div>
+    </div>
+  </div>)
+}
+
+function ClickableBoxModel({ title,color }:CustomTypes.boxType) {
+  const modelCtx=useModel()
+  let setSelectedModel:React.Dispatch<React.SetStateAction<string>>=modelCtx.setSelectedModel
+  let setDefaultModel:React.Dispatch<React.SetStateAction<string>>=modelCtx.setDefaultModel
+  return (
+    <div>
+    <span className="hoverBox"
+      onClick={
+        async ()=>{
+          setSelectedModel(title)
+          setDefaultModel(title)
+        }}
+      style={{
+        display: "inline-block",
+        textDecoration: "none",
+        color: color,
+        cursor:"pointer"
+      }}
+    >
+      {title}
+    </span>
+    </div>
+  );
+}
+
 export default Chat;

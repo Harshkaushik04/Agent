@@ -22,6 +22,7 @@ function Login() {
         Navigate("/chat");
     }
     else{
+      console.log("not valid")
         err_ref_current.style.display="block";
     }
   }

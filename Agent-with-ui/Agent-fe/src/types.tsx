@@ -1,6 +1,7 @@
 import type{ NavigateFunction } from "react-router-dom"
 import type { ReactNode } from "react"
 import type { Request } from "express"
+import type React from "react"
 export type numString=number|string
 
 //Database-data types
@@ -62,6 +63,13 @@ export interface searchBarType{
   height:numString
 }
 
+export interface dropDownMenuType{
+    width:numString,
+    height:numString,
+    default_option:string,
+    all_options:string[]
+}
+
 //simple
 export interface props{
     children:ReactNode
@@ -76,6 +84,15 @@ export interface chatContextType{
     extraContent:ApprovalMessageType[],
     setExtraContent:React.Dispatch<React.SetStateAction<ApprovalMessageType[]>>,
     Navigate: NavigateFunction
+}
+
+export interface modelContextType{
+    defaultModel:string,
+    setDefaultModel:React.Dispatch<React.SetStateAction<string>>,
+    modelsList:string[],
+    setModelsList:React.Dispatch<React.SetStateAction<string[]>>,
+    selectedModel:string,
+    setSelectedModel:React.Dispatch<React.SetStateAction<string>>
 }
 
 export interface loginContextType{
@@ -116,6 +133,12 @@ export type i_loadHistoryTitlesType={
   titles:string[]
 }
 
+export type i_loadAvailableModelsType={
+    valid:true,
+    default_model:string,
+    models_list:string[]
+}
+
 export type i_loadNewChatType={
   valid:true,
   chat_number:number
@@ -147,6 +170,7 @@ export type i_signUpType={
 }
 
 export type loadHistoryTitlesType=i_loadHistoryTitlesType|invalidResponseType
+export type loadAvailableModelsType=i_loadAvailableModelsType|invalidResponseType
 export type loadNewChatType=i_loadNewChatType|invalidResponseType
 export type deleteChatType=loadNewChatType
 export type clickHistoryType=i_clickHistoryType|invalidResponseType

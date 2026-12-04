@@ -31,6 +31,12 @@ export type i_loadHistoryTitlesType={
   titles:string[]
 }
 
+export type i_loadAvailableModelsType={
+    valid:true,
+    default_model:string,
+    models_list:string[]
+}
+
 export type i_loadNewChatType={
   valid:true,
   chat_number:number
@@ -63,6 +69,7 @@ export type i_signUpType={
 }
 
 export type loadHistoryTitlesType=i_loadHistoryTitlesType|invalidResponseType
+export type loadAvailableModelsType=i_loadAvailableModelsType|invalidResponseType
 export type loadNewChatType=i_loadNewChatType|invalidResponseType
 export type deleteChatType=loadNewChatType
 export type clickHistoryType=i_clickHistoryType|invalidResponseType
@@ -71,7 +78,7 @@ export type updateChatType=i_updateChatType|invalidResponseType
 export type sendMessageType=i_sendMessageType|invalidResponseType
 export type loginType=i_loginType|invalidResponseType
 export type signUpType=i_signUpType
-export type anyResponseType=loadHistoryTitlesType|loadNewChatType|deleteChatType|clickHistoryType|updateChatType|sendMessageType|loginType|signUpType
+export type anyResponseType=loadHistoryTitlesType|loadAvailableModelsType|loadNewChatType|deleteChatType|clickHistoryType|updateChatType|sendMessageType|loginType|signUpType
 
 
 export type loginRequest=Request<{},{},{
@@ -87,9 +94,7 @@ export type clickHistoryRequest = Request<{},{},{}>& {
     }
 }
 
-export type loadHistoryTitlesRequest= Request<{},{},{
-    model:string
-}>&{
+export type loadHistoryTitlesRequest= Request<{},{},{}>&{
     headers:{
         token:string
     }
@@ -369,6 +374,7 @@ export type workingMemoryWithUserSchemaType={
     username:String,
     title:String,
     model:String,
+    sessionId:String,
     chat_history:chatHistoryType[],
     previous_actions_and_logs:addPreviousActionsAndLogsType[],
     final_goal:string,

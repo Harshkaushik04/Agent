@@ -19,7 +19,7 @@ import * as CustomTypes from './types.js'
 import path from 'path'
 import { fileURLToPath } from "url";
 import { json } from "stream/consumers";
-import mongoose,{HydratedDocument} from "mongoose"
+import mongoose,{HydratedDocument, model} from "mongoose"
 import crypto from "crypto"
 
 const wss=new WebSocketServer({port:8080})
@@ -471,10 +471,8 @@ app.post("/load-history-titles",async (req:Request,res:Response)=>{
     // const custom_req=req as CustomTypes.loadHistoryTitlesRequest
     //@ts-ignore
     let username:string=req.decrypted_username;
-    let model:string=req.body.model;
     let historyTitles=await HistoryModel.find({
-        username:username,
-        model:model
+        username:username
     },"title");
     let len:number=historyTitles.length;
     let titlesList:string[]=[]
@@ -505,20 +503,24 @@ app.post("/load-new-chat",async (req:Request,res:Response)=>{
         throw new Error("chat number row in HistoryModel does not exist")
     }
     let num_chats:number=user_row.num_chats;
+    const sessionId = crypto.randomUUID()
     await HistoryModel.create({
         username:username,
         model:model,
-        title:`title${num_chats+1}`
+        title:`title${num_chats+1}`,
+        sessionId:sessionId
     })
     await CompleteHistoryModel.create({
         username:username,
         model:model,
-        title:`title${num_chats+1}`
+        title:`title${num_chats+1}`,
+        sessionId:sessionId
     })
     await WorkingMemoryModel.create({
         username:username,
         model:model,
         title:`title${num_chats+1}`,
+        sessionId:sessionId,
         chat_history:[],
         previous_actions_and_logs:[],
         final_goal:"",
@@ -809,6 +811,18 @@ app.post("/send-message",async (req:Request,res:Response)=>{
     //while-loop-end}
     return res.json({
         valid:true
+    })
+})
+
+app.get("/list-available-models",(req:Request,res:Response)=>{
+    let models_list:string[] = ["deepseek-v4.1-flash-1017-high","deepseek-v4.1-flash-1017-max","deepseek-v4.1-flash-1017-medium",
+                        "deepseek-v4.1-flash-1017-low","deepseek-v4.1-flash-1017-high","Qwen3.5-9B-Q4_K_M"
+    ] 
+    let default_model:string = models_list[0]
+    return res.json({
+        valid:true,
+        default_model:default_model,
+        models_list:models_list
     })
 })
 

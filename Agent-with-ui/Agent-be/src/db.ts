@@ -55,6 +55,7 @@ const workingMemory=new mongoose.Schema<CustomTypes.workingMemoryWithUserSchemaT
     username:String,
     model:String,
     title:String,
+    sessionId:String,
     chat_history:[{
         serial_number:Number,
         role:String,
