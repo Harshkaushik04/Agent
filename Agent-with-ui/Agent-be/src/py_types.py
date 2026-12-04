@@ -75,6 +75,7 @@ class GenerateWorkingMemoryRequest(BaseModel):
     feedback:str
     model:str
     chat_number:int
+    sessionId:str
 
 ReasoningRequest=GenerateWorkingMemoryRequest
 ExecuteRequest=GenerateWorkingMemoryRequest

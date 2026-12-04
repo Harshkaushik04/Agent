@@ -8,10 +8,9 @@ import { timeStamp } from "console"
 export async function connectDB():Promise<void>{
     mongoose.connect(MONGO_URL);
 }
- // PROXY_MODEL,username,PROXY_TITLE---->num_chats
+
 const history=new mongoose.Schema<CustomTypes.historySchemaType>({
     username:String,
-    model:String,
     title:String,
     sessionId:String,
     messages:[{
@@ -25,7 +24,6 @@ const history=new mongoose.Schema<CustomTypes.historySchemaType>({
 
 const completeHistory=new mongoose.Schema<CustomTypes.completeHistorySchemaType>({
     username:String,
-    model:String,
     title:String,
     sessionId:String,
     messages:[{
@@ -53,7 +51,6 @@ const episodicMemory=new mongoose.Schema<CustomTypes.episodicMemorySchemaType>({
 //to get back to same working memory after disconnected
 const workingMemory=new mongoose.Schema<CustomTypes.workingMemoryWithUserSchemaType>({
     username:String,
-    model:String,
     title:String,
     sessionId:String,
     chat_history:[{

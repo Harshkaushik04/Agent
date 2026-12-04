@@ -141,7 +141,8 @@ export type i_loadAvailableModelsType={
 
 export type i_loadNewChatType={
   valid:true,
-  chat_number:number
+  chat_number:number,
+  sessionId:string
 }
 export type i_deleteChatType=i_loadNewChatType
 
@@ -415,7 +416,8 @@ export type deleteChatRequest=Request<{},{},{}>&{
 export type sendMessageRequest=Request<{},{},{
     message:string,
     model:string,
-    chat_number:string
+    chat_number:string,
+    sessionId:string
 }> &{
     headers:{
         token:string

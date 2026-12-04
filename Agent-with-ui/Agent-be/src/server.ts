@@ -34,6 +34,10 @@ let app=express();
 
 const JWT_SECRET="randomnum1";
 const PORT=3000;
+let models_list:string[] = ["deepseek-v4.1-flash-1017-high","deepseek-v4.1-flash-1017-max","deepseek-v4.1-flash-1017-medium",
+                        "deepseek-v4.1-flash-1017-low","deepseek-v4.1-flash-1017-high","Qwen3.5-9B-Q4_K_M"
+] 
+let default_model:string = models_list[0]
 
 let pendingApprovals=new Map<string,(choice:boolean)=>void>
 
@@ -506,19 +510,16 @@ app.post("/load-new-chat",async (req:Request,res:Response)=>{
     const sessionId = crypto.randomUUID()
     await HistoryModel.create({
         username:username,
-        model:model,
         title:`title${num_chats+1}`,
         sessionId:sessionId
     })
     await CompleteHistoryModel.create({
         username:username,
-        model:model,
         title:`title${num_chats+1}`,
         sessionId:sessionId
     })
     await WorkingMemoryModel.create({
         username:username,
-        model:model,
         title:`title${num_chats+1}`,
         sessionId:sessionId,
         chat_history:[],
@@ -541,7 +542,8 @@ app.post("/load-new-chat",async (req:Request,res:Response)=>{
     await user_row.save();
     return res.json({
         valid:true,
-        chat_number:num_chats+1
+        chat_number:num_chats+1,
+        sessionId:sessionId
     })
 })
 
@@ -555,7 +557,6 @@ app.get("/update-chat",async (req:Request,res:Response)=>{
     let chat_number:number=Number(req.headers.chat_number);
     let user=await CompleteHistoryModel.findOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     console.log(`[update-chat] username:${username},model:${model},title:title${chat_number}`)
@@ -576,7 +577,6 @@ app.get("/click-history",async (req:Request,res:Response)=>{
     console.log(`[click-history]username:${username} model:${model} title:title${chat_number}`)
     let user=await CompleteHistoryModel.findOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     console.log(`user.messages:${user?.messages}`)
@@ -596,12 +596,10 @@ app.delete("/delete-chat",async (req:Request,res:Response)=>{
     let chat_number:number=Number(req.headers.chat_number);
     await HistoryModel.deleteOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     await CompleteHistoryModel.deleteOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     return res.json({
@@ -619,17 +617,22 @@ app.post("/send-message",async (req:Request,res:Response)=>{
     let user_message:string=req.body.message;
     let model:string=req.body.model;
     let chat_number:number=Number(req.body.chat_number);
+    let sessionId:string=req.body.sessionId
+    console.log(`sessionId received:${sessionId}`)
     let stateWithUser:HydratedDocument<CustomTypes.workingMemoryWithUserSchemaType>|null=await WorkingMemoryModel.findOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     let state:CustomTypes.workingMemorySchemaType
+    if(!models_list.includes(model)){
+        return res.json({
+            valid:false
+        })
+    }
     if(!stateWithUser){
         console.log("why is stateWithUser not defined till now?")
         await WorkingMemoryModel.create({
             username:username,
-            model:model,
             title:`title${chat_number}`,
             chat_history:[{
                 serial_number:0,
@@ -652,7 +655,6 @@ app.post("/send-message",async (req:Request,res:Response)=>{
         })
         stateWithUser=await WorkingMemoryModel.findOne({
             username:username,
-            model:model,
             title:`title${chat_number}`
         })
         if(!stateWithUser){
@@ -676,13 +678,11 @@ app.post("/send-message",async (req:Request,res:Response)=>{
     }
     let userCompleteHistory=await CompleteHistoryModel.findOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     if(!userCompleteHistory){
         await CompleteHistoryModel.create({
             username:username,
-            model:model,
             title:`title${chat_number}`,
             messages:[{
                 role:"user",
@@ -693,7 +693,6 @@ app.post("/send-message",async (req:Request,res:Response)=>{
         })
         userCompleteHistory=await CompleteHistoryModel.findOne({
             username:username,
-            model:model,
             title:`title${chat_number}`
         })
         if(!userCompleteHistory){
@@ -711,7 +710,6 @@ app.post("/send-message",async (req:Request,res:Response)=>{
     }
     const userHistory=await HistoryModel.findOne({
         username:username,
-        model:model,
         title:`title${chat_number}`
     })
     if(!userHistory){
@@ -745,7 +743,8 @@ app.post("/send-message",async (req:Request,res:Response)=>{
             state:state,
             feedback:feedback,
             model:model,
-            chat_number:chat_number
+            chat_number:chat_number,
+            sessionId:sessionId
         })
         stateUpdateObj=resp.data.stateUpdationObject
         await updateCompleteHistoryWithOnlyStateUpdationObjectAndRequestApprovalStateAndUpdation(foundWs,username,state,stateUpdateObj,
@@ -768,7 +767,8 @@ app.post("/send-message",async (req:Request,res:Response)=>{
                 state:state,
                 feedback:feedback,
                 model:model,
-                chat_number:chat_number
+                chat_number:chat_number,
+                sessionId:sessionId
             })
             stateUpdateObj=resp1.data.stateUpdationObject
             await updateCompleteHistoryWithOnlyStateUpdationObjectAndRequestApprovalStateAndUpdation(foundWs,username,state,stateUpdateObj,
@@ -788,7 +788,8 @@ app.post("/send-message",async (req:Request,res:Response)=>{
                     state:state,
                     model:model,
                     chat_number:chat_number,
-                    feedback:feedback
+                    feedback:feedback,
+                    sessionId:sessionId
                 })
                 logs=resp2.data.logs
                 stateUpdateObj=resp2.data.stateUpdationObject
@@ -815,10 +816,6 @@ app.post("/send-message",async (req:Request,res:Response)=>{
 })
 
 app.get("/list-available-models",(req:Request,res:Response)=>{
-    let models_list:string[] = ["deepseek-v4.1-flash-1017-high","deepseek-v4.1-flash-1017-max","deepseek-v4.1-flash-1017-medium",
-                        "deepseek-v4.1-flash-1017-low","deepseek-v4.1-flash-1017-high","Qwen3.5-9B-Q4_K_M"
-    ] 
-    let default_model:string = models_list[0]
     return res.json({
         valid:true,
         default_model:default_model,

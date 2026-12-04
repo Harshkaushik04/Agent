@@ -16,10 +16,8 @@ export function connectDB() {
         mongoose.connect(MONGO_URL);
     });
 }
-// PROXY_MODEL,username,PROXY_TITLE---->num_chats
 const history = new mongoose.Schema({
     username: String,
-    model: String,
     title: String,
     sessionId: String,
     messages: [{
@@ -32,7 +30,6 @@ const history = new mongoose.Schema({
 });
 const completeHistory = new mongoose.Schema({
     username: String,
-    model: String,
     title: String,
     sessionId: String,
     messages: [{
@@ -58,7 +55,6 @@ const episodicMemory = new mongoose.Schema({
 //to get back to same working memory after disconnected
 const workingMemory = new mongoose.Schema({
     username: String,
-    model: String,
     title: String,
     sessionId: String,
     chat_history: [{

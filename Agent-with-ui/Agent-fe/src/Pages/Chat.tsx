@@ -66,6 +66,7 @@ function Chat() {
           return;
         }
         localStorage.setItem("chat_number",String(res.data.chat_number));
+        localStorage.setItem("sessionId",res.data.sessionId)
         await loadHistoryTitles(model);
     }
 
@@ -471,7 +472,8 @@ function SearchBar({
         const res=await axios.post<CustomTypes.sendMessageType>("http://localhost:3000/send-message",{
           message:value,
           model:selectedModel,
-          chat_number:localStorage.getItem("chat_number")
+          chat_number:localStorage.getItem("chat_number"),
+          sessionId:localStorage.getItem("sessionId")
         },
         {
           headers:{
@@ -623,7 +625,8 @@ function SearchBarWithModelSwitcher({
         const res=await axios.post<CustomTypes.sendMessageType>("http://localhost:3000/send-message",{
           message:value,
           model:selectedModel,
-          chat_number:localStorage.getItem("chat_number")
+          chat_number:localStorage.getItem("chat_number"),
+          sessionId:localStorage.getItem("sessionId")
         },
         {
           headers:{

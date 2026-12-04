@@ -37,6 +37,10 @@ connectDB();
 let app = express();
 const JWT_SECRET = "randomnum1";
 const PORT = 3000;
+let models_list = ["deepseek-v4.1-flash-1017-high", "deepseek-v4.1-flash-1017-max", "deepseek-v4.1-flash-1017-medium",
+    "deepseek-v4.1-flash-1017-low", "deepseek-v4.1-flash-1017-high", "Qwen3.5-9B-Q4_K_M"
+];
+let default_model = models_list[0];
 let pendingApprovals = new Map;
 function hasKey(obj, key) {
     return key in obj;
@@ -492,19 +496,16 @@ app.post("/load-new-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
     const sessionId = crypto.randomUUID();
     yield HistoryModel.create({
         username: username,
-        model: model,
         title: `title${num_chats + 1}`,
         sessionId: sessionId
     });
     yield CompleteHistoryModel.create({
         username: username,
-        model: model,
         title: `title${num_chats + 1}`,
         sessionId: sessionId
     });
     yield WorkingMemoryModel.create({
         username: username,
-        model: model,
         title: `title${num_chats + 1}`,
         sessionId: sessionId,
         chat_history: [],
@@ -527,7 +528,8 @@ app.post("/load-new-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
     yield user_row.save();
     return res.json({
         valid: true,
-        chat_number: num_chats + 1
+        chat_number: num_chats + 1,
+        sessionId: sessionId
     });
 }));
 app.get("/update-chat", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -540,7 +542,6 @@ app.get("/update-chat", (req, res) => __awaiter(void 0, void 0, void 0, function
     let chat_number = Number(req.headers.chat_number);
     let user = yield CompleteHistoryModel.findOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     console.log(`[update-chat] username:${username},model:${model},title:title${chat_number}`);
@@ -560,7 +561,6 @@ app.get("/click-history", (req, res) => __awaiter(void 0, void 0, void 0, functi
     console.log(`[click-history]username:${username} model:${model} title:title${chat_number}`);
     let user = yield CompleteHistoryModel.findOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     console.log(`user.messages:${user === null || user === void 0 ? void 0 : user.messages}`);
@@ -579,12 +579,10 @@ app.delete("/delete-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
     let chat_number = Number(req.headers.chat_number);
     yield HistoryModel.deleteOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     yield CompleteHistoryModel.deleteOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     return res.json({
@@ -601,17 +599,22 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
     let user_message = req.body.message;
     let model = req.body.model;
     let chat_number = Number(req.body.chat_number);
+    let sessionId = req.body.sessionId;
+    console.log(`sessionId received:${sessionId}`);
     let stateWithUser = yield WorkingMemoryModel.findOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     let state;
+    if (!models_list.includes(model)) {
+        return res.json({
+            valid: false
+        });
+    }
     if (!stateWithUser) {
         console.log("why is stateWithUser not defined till now?");
         yield WorkingMemoryModel.create({
             username: username,
-            model: model,
             title: `title${chat_number}`,
             chat_history: [{
                     serial_number: 0,
@@ -634,7 +637,6 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
         });
         stateWithUser = yield WorkingMemoryModel.findOne({
             username: username,
-            model: model,
             title: `title${chat_number}`
         });
         if (!stateWithUser) {
@@ -658,13 +660,11 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
     }
     let userCompleteHistory = yield CompleteHistoryModel.findOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     if (!userCompleteHistory) {
         yield CompleteHistoryModel.create({
             username: username,
-            model: model,
             title: `title${chat_number}`,
             messages: [{
                     role: "user",
@@ -675,7 +675,6 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
         });
         userCompleteHistory = yield CompleteHistoryModel.findOne({
             username: username,
-            model: model,
             title: `title${chat_number}`
         });
         if (!userCompleteHistory) {
@@ -693,7 +692,6 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
     }
     const userHistory = yield HistoryModel.findOne({
         username: username,
-        model: model,
         title: `title${chat_number}`
     });
     if (!userHistory) {
@@ -727,7 +725,8 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
             state: state,
             feedback: feedback,
             model: model,
-            chat_number: chat_number
+            chat_number: chat_number,
+            sessionId: sessionId
         });
         stateUpdateObj = resp.data.stateUpdationObject;
         yield updateCompleteHistoryWithOnlyStateUpdationObjectAndRequestApprovalStateAndUpdation(foundWs, username, state, stateUpdateObj, userCompleteHistory, "generate-working-memory");
@@ -749,7 +748,8 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
                 state: state,
                 feedback: feedback,
                 model: model,
-                chat_number: chat_number
+                chat_number: chat_number,
+                sessionId: sessionId
             });
             stateUpdateObj = resp1.data.stateUpdationObject;
             yield updateCompleteHistoryWithOnlyStateUpdationObjectAndRequestApprovalStateAndUpdation(foundWs, username, state, stateUpdateObj, userCompleteHistory, "reasoning");
@@ -768,7 +768,8 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
                     state: state,
                     model: model,
                     chat_number: chat_number,
-                    feedback: feedback
+                    feedback: feedback,
+                    sessionId: sessionId
                 });
                 logs = resp2.data.logs;
                 stateUpdateObj = resp2.data.stateUpdationObject;
@@ -793,10 +794,6 @@ app.post("/send-message", (req, res) => __awaiter(void 0, void 0, void 0, functi
     });
 }));
 app.get("/list-available-models", (req, res) => {
-    let models_list = ["deepseek-v4.1-flash-1017-high", "deepseek-v4.1-flash-1017-max", "deepseek-v4.1-flash-1017-medium",
-        "deepseek-v4.1-flash-1017-low", "deepseek-v4.1-flash-1017-high", "Qwen3.5-9B-Q4_K_M"
-    ];
-    let default_model = models_list[0];
     return res.json({
         valid: true,
         default_model: default_model,

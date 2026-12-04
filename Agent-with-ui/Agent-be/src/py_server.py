@@ -44,6 +44,14 @@ llm_lock = threading.Lock()
 shutting_down = False
 current_generation = False
 
+local_models=["Qwen3.5-9B-Q4_K_M","qwen2.5-7b-instruct-q4_k_m","DeepSeek-R1-Distill-Qwen-7B-Q4_K_M"]
+cloud_models=["deepseek-v4.1-flash-1017-low","deepseek-v4.1-flash-1017-medium","deepseek-v4.1-flash-1017-high","deepseek-v4.1-flash-1017-max"]
+local_models_to_path={
+    "Qwen3.5-9B-Q4_K_M":"/home/harsh/RAG/models/Qwen3.5-9B-Q4_K_M.gguf",
+    "qwen2.5-7b-instruct-q4_k_m":"not-available",
+    "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M":"not-available"
+}
+
 def handle_shutdown(sig, frame):
     global shutting_down
 
@@ -111,15 +119,22 @@ def clean_memory():
     print("✨ [SYSTEM] Memory/VRAM Forcefully Cleared.")
 
 # --- HELPER: LOAD MODEL ---
-def load_model():
+def load_model(model):
     global llm
     if llm is not None:
         print(" Model is already loaded.")
         return
 
     print(f" Loading model into VRAM: {MODEL_PATH}")
+    if model not in local_models_to_path.keys():
+        print("this local model is not available")
+        return
+    model_path=local_models_to_path(model)
+    if model_path=="not-available":
+        print("this local model is not available")
+        return
     llm = Llama(
-        model_path=MODEL_PATH,
+        model_path=model_path,
         n_ctx=N_CTX,
         n_gpu_layers=-1,
         flash_attn=True,
@@ -178,16 +193,16 @@ def convert_to_qwen_styled_prompt(prompt:str):
     final_prompt="<|im_start|>"+prompt
     return final_prompt
 
-# --- LIFECYCLE MANAGEMENT ---
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup: Load model automatically
-    load_model()
-    yield
-    # Shutdown: Clean up
-    clean_memory()
+# # --- LIFECYCLE MANAGEMENT ---
+# @asynccontextmanager
+# async def lifespan(app: FastAPI):
+#     # Startup: Load model automatically
+#     load_model()
+#     yield
+#     # Shutdown: Clean up
+#     clean_memory()
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI() # earlier, an argument was there lifespan=lifespan
 
 
 # --- NEW ROUTES ---
@@ -221,11 +236,97 @@ async def close_model_route():
     clean_memory()
     return {"status": "success", "message": "Model closed. VRAM cleared."}
 
-@app.post("/open-model")
-async def open_model_route():
-    """Reload the LLM when you are done with embeddings."""
-    load_model()
-    return {"status": "success", "message": "Model reloaded."}
+# @app.post("/open-model")
+# async def open_model_route():
+#     """Reload the LLM when you are done with embeddings."""
+#     load_model()
+#     return {"status": "success", "message": "Model reloaded."}
+
+async def model_routing(prompt,model,session_id):
+    # Stream to stdout for debugging
+    if model == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or model == "Qwen3.5-9B-Q4_K_M":
+        stream = llm(
+            prompt,
+            max_tokens=MAX_TOKENS,
+            temperature=TEMPERATURE,
+            stop=["<|im_end|>", "# END OF OUTPUT #"],
+            stream=True,
+            grammar=Grammer
+        )
+        return stream
+    elif model == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf":
+        stream = llm(
+            prompt,
+            max_tokens=MAX_TOKENS,
+            temperature=TEMPERATURE,
+            stop=["<|im_end|>"],
+            stream=True,
+            grammar=Grammer
+        )
+        return stream
+    elif model == "deepseek-v4.1-flash-1017-high":
+        res=requests.post("https://opencode.ai/inference/go/openai/v1/chat/completions",
+                        headers={
+                            'Authorization':f'Bearer {opencode_go_api_key}',
+                            'Content-Type': 'application/json',
+                            'x-opencode-session':session_id
+                        },
+                        json={
+                            "model": "deepseek-v4.1-flash",
+                            "reasoning_effort":"high",
+                            "messages": [{ "role": "user", "content": prompt }]
+                        },timeout=180)
+        res.raise_for_status()
+        msg = res.json()["choices"][0]["message"]
+        return [msg.get("reasoning_content") or "", msg.get("content") or ""]
+    elif model == "deepseek-v4.1-flash-1017-max":
+        res=requests.post("https://opencode.ai/inference/go/openai/v1/chat/completions",
+                        headers={
+                            'Authorization':f'Bearer {opencode_go_api_key}',
+                            'Content-Type': 'application/json',
+                            'x-opencode-session':session_id
+                        },
+                        json={
+                            "model": "deepseek-v4.1-flash",
+                            "reasoning_effort":"max",
+                            "messages": [{ "role": "user", "content": prompt }]
+                        },timeout=180)
+        res.raise_for_status()
+        msg = res.json()["choices"][0]["message"]
+        return [msg.get("reasoning_content") or "", msg.get("content") or ""]
+    elif model == "deepseek-v4.1-flash-1017-low":
+        res=requests.post("https://opencode.ai/inference/go/openai/v1/chat/completions",
+                        headers={
+                            'Authorization':f'Bearer {opencode_go_api_key}',
+                            'Content-Type': 'application/json',
+                            'x-opencode-session':session_id
+                        },
+                        json={
+                            "model": "deepseek-v4.1-flash",
+                            "reasoning_effort":"low",
+                            "messages": [{ "role": "user", "content": prompt }]
+                        },timeout=180)
+        res.raise_for_status()
+        msg = res.json()["choices"][0]["message"]
+        return [msg.get("reasoning_content") or "", msg.get("content") or ""]
+    elif model == "deepseek-v4.1-flash-1017-medium":
+        res=requests.post("https://opencode.ai/inference/go/openai/v1/chat/completions",
+                        headers={
+                            'Authorization':f'Bearer {opencode_go_api_key}',
+                            'Content-Type': 'application/json',
+                            'x-opencode-session':session_id
+                        },
+                        json={
+                            "model": "deepseek-v4.1-flash",
+                            "reasoning_effort":"medium",
+                            "messages": [{ "role": "user", "content": prompt }]
+                        },timeout=180)
+        res.raise_for_status()
+        msg = res.json()["choices"][0]["message"]
+        return [msg.get("reasoning_content") or "", msg.get("content") or ""]
+    else:
+        print("models other than qwen/deepseek not supported yet")
+        return "no"
 
 # --- GENERATE ROUTE (Updated with Safety Check) ---
 @app.post("/generate-working-memory")
@@ -234,73 +335,50 @@ async def generate_working_memory(request:GenerateWorkingMemoryRequest):
     global llm,current_generation,shutting_down
     if shutting_down:
         raise HTTPException(status_code=503,detail="py server shut down")
-    
+    model=request.model
     # Safety Check
-    if llm is None:
-        return{
-            "valid":False
-        }
+    if model in local_models:
+        load_model(model)
+        if llm is None:
+            clean_memory()
+            return {
+                "valid":False
+            }
     with llm_lock:
         current_generation=True
         try:
             state=request.state
             feedback=request.feedback
+            session_id=request.sessionId
             json_state=state.model_dump_json()
             pre_prompt = make_generate_working_memory_prompt(json_state,feedback)
-            prompt = convert_to_qwen_styled_prompt(pre_prompt)
+            if(model == "Qwen3.5-9B-Q4_K_M" or model == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or model == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf"):
+                prompt = convert_to_qwen_styled_prompt(pre_prompt)
+            else:
+                 prompt=pre_prompt
             print("prompt:",prompt)
             # print(f"\n--- NEW REQUEST [Chat Length: {len(request.history)}] ---")
-
-            # Stream to stdout for debugging
-            if MODEL_PATH == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or MODEL_PATH == "/home/harsh/RAG/models/Qwen3.5-9B-Q4_K_M.gguf":
-                stream = llm(
-                    prompt,
-                    max_tokens=MAX_TOKENS,
-                    temperature=TEMPERATURE,
-                    stop=["<|im_end|>", "# END OF OUTPUT #"],
-                    stream=True,
-                    grammar=Grammer
-                )
-            elif MODEL_PATH == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf":
-                stream = llm(
-                    prompt,
-                    max_tokens=MAX_TOKENS,
-                    temperature=TEMPERATURE,
-                    stop=["<|im_end|>"],
-                    stream=True,
-                    grammar=Grammer
-                )
-            elif MODEL_PATH == "opencode-go-deepseek-v4.1-flash-1017":
-                session_id = str(uuid.uuid4())
-                requests.post("https://opencode.ai/inference/openai/v1/chat/completions",
-                              headers={
-                                  'Authorization':f'Bearer {opencode_go_api_key}',
-                                  'Content-Type': 'application/json',
-                                  'x-opencode-session':session_id
-                              },
-                              json={
-                                  "model": "deepseek-v4.1-flash",
-                                  "reasoning_effort":DEEPSEEK_REASONING_EFFORT,
-                                  "messages": [{ "role": "user", "content": pre_prompt }]
-                              })
-            else:
-                print("models other than qwen/deepseek not supported yet")
-                return {
-                    "stateUpdationObject":[],
-                    "valid":True
-                }
-
+            ans=await model_routing(prompt,model,session_id)
+            if ans=="no":
+                 clean_memory()
+                 return {
+                            "stateUpdationObject":[],
+                            "valid":True
+                        }
             full_text = ""
-            for output in stream:
-                if shutting_down:
-                    print("[SYSTEM] Generation interrupted")
-                    break
-                token = output['choices'][0]['text']
-                sys.stdout.write(token)
-                sys.stdout.flush()
-                full_text += token
+            if(model == "Qwen3.5-9B-Q4_K_M" or model == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or model == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf"):
+                for output in ans:
+                    if shutting_down:
+                        print("[SYSTEM] Generation interrupted")
+                        break
+                    token = output['choices'][0]['text']
+                    sys.stdout.write(token)
+                    sys.stdout.flush()
+                    full_text += token
 
-            print("\n------------------------------------------------\n")
+                print("\n------------------------------------------------\n")
+            else:
+                 full_text="<think>"+ans[0]+"</think>"+ans[1]
         finally:
             current_generation=False
     
@@ -310,6 +388,7 @@ async def generate_working_memory(request:GenerateWorkingMemoryRequest):
         output_state_updation_object=extract_json_from_markdown(answer)
     except json.JSONDecodeError as e:
         print(f"json parsing error in [generate_working_memory]:\n {e}")
+    clean_memory()
     return {
         "stateUpdationObject":output_state_updation_object,
         "valid":True
