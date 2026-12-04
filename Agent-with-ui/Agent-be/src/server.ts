@@ -13,6 +13,7 @@ import cors from "cors";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 import axios from "axios"
+import type { AxiosResponse } from "axios"
 import WebSocket,{WebSocketServer} from "ws";
 import * as CustomTypes from './types.js'
 import path from 'path'
@@ -467,10 +468,6 @@ app.post("/login",async (req:CustomTypes.loginRequest,res:Response<CustomTypes.l
     if(!chat_row){
         throw new Error("[server.ts] chat number row in HistoryModel does not exist")
     }
-    let num_chats:number=0;
-    num_chats=Number(chat_row.messages[0].content);
-    chat_row.messages[0].content = String(num_chats + 1);
-    await chat_row.save();
     if(user){
         let jwt_token=jwt.sign({
             "username":username
@@ -749,7 +746,7 @@ app.post("/send-message",async (req:Request,res:Response)=>{
         throw new Error("[server.ts] websocket not connected till now!! => connect message not received?")
     }
     //to complete: implementation of feedback,approval by user
-    let resp:Axios.AxiosXHR<CustomTypes.stateUpdationObjectType>
+    let resp: AxiosResponse<CustomTypes.stateUpdationObjectType>
     let stateUpdateObj:CustomTypes.stateUpdationType[]=[]
     feedback=""
     approved=false

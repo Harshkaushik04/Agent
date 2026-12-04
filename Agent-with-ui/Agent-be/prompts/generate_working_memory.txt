@@ -56,7 +56,7 @@ list of json objects of form:{
 
 8. episodic_memory_descriptions:(list of descriptions of different memory blocks present in episodic memory,
 which are good enough to describe what is stored inside that episodic memory block so that it can be retrieved
-if needed)
+if needed)/essentials/example_generate_working_memory.
   list of json objects of form:{
   serial_number:<distinct number>,
   description:<description of particular episodic memory block>
@@ -124,5 +124,3 @@ initialise the first goal to be acheived here
 
 # ACTUAL WORKING MEMORY STATE (Real Input)
 {{STATE}}
-
-when you want to end the response, end it with <|im_end|> or # END OF OUTPUT #

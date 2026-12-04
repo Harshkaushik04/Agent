@@ -1,0 +1,46 @@
+# Python 3.12
+# Create the venv used by start.sh:
+#   python3 -m venv ~/RAG/venv
+#   source ~/RAG/venv/bin/activate
+#   python -m pip install --upgrade pip
+#   pip install -r ~/RAG/Agent-with-ui/Agent-be/requirements.txt
+#
+# GPU build of llama-cpp-python (do this after the requirements install):
+#   CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python --no-cache-dir --force-reinstall
+#
+# Playwright browser binaries (needed by search_engine_1/2):
+#   playwright install chromium
+#   # if system libraries are missing:
+#   sudo playwright install-deps chromium
+#
+# PyTorch is only used for torch.cuda.empty_cache(). If you don't need a CUDA
+# build of torch, install the CPU wheel instead (smaller download):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# --- Web server ---
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.9,<3.0
+python-dotenv>=1.0,<2.0
+
+# --- Local LLM runtime ---
+llama-cpp-python>=0.3.2,<0.4.0
+torch>=2.5,<3.0
+
+# --- Hosted LLM (OpenRouter) ---
+openai>=1.40,<3.0
+
+# --- Vector / document storage ---
+chromadb>=1.0,<2.0
+pymongo>=4.8,<5.0
+
+# --- Document loading and chunking ---
+langchain-community>=0.3,<0.4
+langchain-core>=0.3,<0.4
+langchain-text-splitters>=0.3,<0.4
+pymupdf>=1.24,<2.0
+
+# --- Web scraping ---
+playwright>=1.45,<2.0
+playwright-stealth>=2.0,<3.0
+beautifulsoup4>=4.12,<5.0

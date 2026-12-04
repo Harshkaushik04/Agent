@@ -28,6 +28,8 @@ from helper_functions import *
 from openai import OpenAI
 from dotenv import load_dotenv
 import os
+import requests
+import uuid
 
 from llama_cpp import Llama, LlamaGrammar
 from gbnf_schema import GBNF_SCHEMA
@@ -37,6 +39,7 @@ Grammer=None
 
 load_dotenv("../../.env")
 
+opencode_go_api_key=os.environ.get("OPENCODE_GO_API_KEY")
 llm_lock = threading.Lock()
 shutting_down = False
 current_generation = False
@@ -71,8 +74,9 @@ import torch
 from llama_cpp import Llama, GGML_TYPE_Q8_0
 
 # --- CONFIGURATION ---
+DEEPSEEK_REASONING_EFFORT="high"
 # MODEL_PATH = "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf"
-MODEL_PATH="/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"
+MODEL_PATH="/home/harsh/RAG/models/Qwen3.5-9B-Q4_K_M.gguf"
 N_CTX = 20000
 MAX_TOKENS=4196
 TEMPERATURE=0.6
@@ -119,7 +123,7 @@ def load_model():
         n_ctx=N_CTX,
         n_gpu_layers=-1,
         flash_attn=True,
-        # Using Q4_0 as discussed for stability with high context
+        # Using Q8_0 as discussed for stability with high context
         type_k=GGML_TYPE_Q8_0, 
         type_v=GGML_TYPE_Q8_0,
         n_batch=512,
@@ -169,6 +173,10 @@ async def extract_output(func:str,inputs:dict[str,str]):
     print_output=to_str(print_output)
     output=to_str(output)
     return output,print_output
+
+def convert_to_qwen_styled_prompt(prompt:str):
+    final_prompt="<|im_start|>"+prompt
+    return final_prompt
 
 # --- LIFECYCLE MANAGEMENT ---
 @asynccontextmanager
@@ -238,12 +246,13 @@ async def generate_working_memory(request:GenerateWorkingMemoryRequest):
             state=request.state
             feedback=request.feedback
             json_state=state.model_dump_json()
-            prompt = make_generate_working_memory_prompt(json_state,feedback)
+            pre_prompt = make_generate_working_memory_prompt(json_state,feedback)
+            prompt = convert_to_qwen_styled_prompt(pre_prompt)
             print("prompt:",prompt)
             # print(f"\n--- NEW REQUEST [Chat Length: {len(request.history)}] ---")
 
             # Stream to stdout for debugging
-            if MODEL_PATH=="/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf":
+            if MODEL_PATH == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or MODEL_PATH == "/home/harsh/RAG/models/Qwen3.5-9B-Q4_K_M.gguf":
                 stream = llm(
                     prompt,
                     max_tokens=MAX_TOKENS,
@@ -252,7 +261,7 @@ async def generate_working_memory(request:GenerateWorkingMemoryRequest):
                     stream=True,
                     grammar=Grammer
                 )
-            elif MODEL_PATH=="/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf":
+            elif MODEL_PATH == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf":
                 stream = llm(
                     prompt,
                     max_tokens=MAX_TOKENS,
@@ -261,6 +270,19 @@ async def generate_working_memory(request:GenerateWorkingMemoryRequest):
                     stream=True,
                     grammar=Grammer
                 )
+            elif MODEL_PATH == "opencode-go-deepseek-v4.1-flash-1017":
+                session_id = str(uuid.uuid4())
+                requests.post("https://opencode.ai/inference/openai/v1/chat/completions",
+                              headers={
+                                  'Authorization':f'Bearer {opencode_go_api_key}',
+                                  'Content-Type': 'application/json',
+                                  'x-opencode-session':session_id
+                              },
+                              json={
+                                  "model": "deepseek-v4.1-flash",
+                                  "reasoning_effort":DEEPSEEK_REASONING_EFFORT,
+                                  "messages": [{ "role": "user", "content": pre_prompt }]
+                              })
             else:
                 print("models other than qwen/deepseek not supported yet")
                 return {

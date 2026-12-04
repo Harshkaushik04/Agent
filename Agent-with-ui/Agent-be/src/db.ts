@@ -13,6 +13,7 @@ const history=new mongoose.Schema<CustomTypes.historySchemaType>({
     username:String,
     model:String,
     title:String,
+    
     messages:[{
         role:String,
         content:String,

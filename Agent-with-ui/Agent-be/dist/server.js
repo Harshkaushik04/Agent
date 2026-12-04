@@ -32,8 +32,6 @@ let webSocketToUsername = new Map();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-// Now your existing line will work
-// console.log(`dotenv location:${path.resolve(__dirname, '../../.env')}`)
 connectDB();
 let app = express();
 const JWT_SECRET = "randomnum1";
@@ -458,10 +456,6 @@ app.post("/login", (req, res) => __awaiter(void 0, void 0, void 0, function* () 
     if (!chat_row) {
         throw new Error("[server.ts] chat number row in HistoryModel does not exist");
     }
-    let num_chats = 0;
-    num_chats = Number(chat_row.messages[0].content);
-    chat_row.messages[0].content = String(num_chats + 1);
-    yield chat_row.save();
     if (user) {
         let jwt_token = jwt.sign({
             "username": username
