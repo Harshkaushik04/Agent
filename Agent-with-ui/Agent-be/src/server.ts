@@ -20,6 +20,7 @@ import path from 'path'
 import { fileURLToPath } from "url";
 import { json } from "stream/consumers";
 import mongoose,{HydratedDocument} from "mongoose"
+import crypto from "crypto"
 
 const wss=new WebSocketServer({port:8080})
 let usernameToWebSocket=new Map<string,WebSocket>()
@@ -431,17 +432,11 @@ app.post("/signup",async (req:CustomTypes.signUpRequest,res:Response<CustomTypes
             whetherDuplicate:true
         })
     }
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    await HistoryModel.create({
-        username:username,
-        model:process.env.PROXY_MODEL,
-        title:process.env.PROXY_TITLE,
-        messages:[{"role":"system","content":"0"}]
-    })
     //username not taken=>make new id
     await UserModel.create({
         username:username,
-        password:password
+        password:password,
+        num_chats:0
     })
     return res.json({
         whetherDuplicate:false
@@ -458,16 +453,6 @@ app.post("/login",async (req:CustomTypes.loginRequest,res:Response<CustomTypes.l
     if(!user) {return res.json({
         valid:false
     })}
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    console.log(`title:${process.env.PROXY_TITLE}`)
-    let chat_row=await HistoryModel.findOne({
-        username:username,
-        model:process.env.PROXY_MODEL,
-        title:process.env.PROXY_TITLE
-    })
-    if(!chat_row){
-        throw new Error("[server.ts] chat number row in HistoryModel does not exist")
-    }
     if(user){
         let jwt_token=jwt.sign({
             "username":username
@@ -513,16 +498,13 @@ app.post("/load-new-chat",async (req:Request,res:Response)=>{
     //@ts-ignore
     let username:string=req.decrypted_username;
     let model:string=req.body.model;
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    let chat_row=await HistoryModel.findOne({
-        username:username,
-        model:process.env.PROXY_MODEL,
-        title:process.env.PROXY_TITLE
+    let user_row=await UserModel.findOne({
+        username:username
     })
-    if(!chat_row){
+    if(!user_row){
         throw new Error("chat number row in HistoryModel does not exist")
     }
-    let num_chats:number=Number(chat_row.messages[0].content);
+    let num_chats:number=user_row.num_chats;
     await HistoryModel.create({
         username:username,
         model:model,
@@ -552,9 +534,9 @@ app.post("/load-new-chat",async (req:Request,res:Response)=>{
         things_to_note:[],
         final_goal_completed:"yes"
     })
-    chat_row.messages[0].content = String(num_chats + 1);
-    console.log(`[load-new-chat] chat_row.messages[0].content:${chat_row.messages[0].content}`)
-    await chat_row.save();
+    user_row.num_chats = num_chats + 1;
+    console.log(`[load-new-chat] user_row.num_chats:${user_row.num_chats}`)
+    await user_row.save();
     return res.json({
         valid:true,
         chat_number:num_chats+1

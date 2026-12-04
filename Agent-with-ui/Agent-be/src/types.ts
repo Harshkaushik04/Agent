@@ -139,6 +139,7 @@ export type historySchemaType={
     username:string,
     model:string,
     title:string,
+    sessionId:string,
     messages:[{
         role:string,
         content:string,
@@ -152,6 +153,7 @@ export type completeHistorySchemaType={
     username:string,
     model:string,
     title:string,
+    sessionId:string,
     messages:[{
         role:string,
         content:string,
@@ -178,7 +180,8 @@ role types:
 
 export type userSchemaType={
     username:string,
-    password:string
+    password:string,
+    num_chats:number
 }
 
 export type episodicMemorySchemaType={

@@ -418,17 +418,11 @@ app.post("/signup", (req, res) => __awaiter(void 0, void 0, void 0, function* ()
             whetherDuplicate: true
         });
     }
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    yield HistoryModel.create({
-        username: username,
-        model: process.env.PROXY_MODEL,
-        title: process.env.PROXY_TITLE,
-        messages: [{ "role": "system", "content": "0" }]
-    });
     //username not taken=>make new id
     yield UserModel.create({
         username: username,
-        password: password
+        password: password,
+        num_chats: 0
     });
     return res.json({
         whetherDuplicate: false
@@ -445,16 +439,6 @@ app.post("/login", (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         return res.json({
             valid: false
         });
-    }
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    console.log(`title:${process.env.PROXY_TITLE}`);
-    let chat_row = yield HistoryModel.findOne({
-        username: username,
-        model: process.env.PROXY_MODEL,
-        title: process.env.PROXY_TITLE
-    });
-    if (!chat_row) {
-        throw new Error("[server.ts] chat number row in HistoryModel does not exist");
     }
     if (user) {
         let jwt_token = jwt.sign({
@@ -499,16 +483,13 @@ app.post("/load-new-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
     //@ts-ignore
     let username = req.decrypted_username;
     let model = req.body.model;
-    // PROXY_MODEL,username,PROXY_TITLE---->num_chats already created
-    let chat_row = yield HistoryModel.findOne({
-        username: username,
-        model: process.env.PROXY_MODEL,
-        title: process.env.PROXY_TITLE
+    let user_row = yield UserModel.findOne({
+        username: username
     });
-    if (!chat_row) {
+    if (!user_row) {
         throw new Error("chat number row in HistoryModel does not exist");
     }
-    let num_chats = Number(chat_row.messages[0].content);
+    let num_chats = user_row.num_chats;
     yield HistoryModel.create({
         username: username,
         model: model,
@@ -538,9 +519,9 @@ app.post("/load-new-chat", (req, res) => __awaiter(void 0, void 0, void 0, funct
         things_to_note: [],
         final_goal_completed: "yes"
     });
-    chat_row.messages[0].content = String(num_chats + 1);
-    console.log(`[load-new-chat] chat_row.messages[0].content:${chat_row.messages[0].content}`);
-    yield chat_row.save();
+    user_row.num_chats = num_chats + 1;
+    console.log(`[load-new-chat] user_row.num_chats:${user_row.num_chats}`);
+    yield user_row.save();
     return res.json({
         valid: true,
         chat_number: num_chats + 1

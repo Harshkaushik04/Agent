@@ -13,7 +13,7 @@ const history=new mongoose.Schema<CustomTypes.historySchemaType>({
     username:String,
     model:String,
     title:String,
-    
+    sessionId:String,
     messages:[{
         role:String,
         content:String,
@@ -27,6 +27,7 @@ const completeHistory=new mongoose.Schema<CustomTypes.completeHistorySchemaType>
     username:String,
     model:String,
     title:String,
+    sessionId:String,
     messages:[{
         role:String,
         content:String,
@@ -37,7 +38,8 @@ const completeHistory=new mongoose.Schema<CustomTypes.completeHistorySchemaType>
 
 const users=new mongoose.Schema<CustomTypes.userSchemaType>({
     username:String,
-    password:String
+    password:String,
+    num_chats:Number
 });
 
 const episodicMemory=new mongoose.Schema<CustomTypes.episodicMemorySchemaType>({

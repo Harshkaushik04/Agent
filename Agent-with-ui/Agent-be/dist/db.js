@@ -21,6 +21,7 @@ const history = new mongoose.Schema({
     username: String,
     model: String,
     title: String,
+    sessionId: String,
     messages: [{
             role: String,
             content: String,
@@ -33,6 +34,7 @@ const completeHistory = new mongoose.Schema({
     username: String,
     model: String,
     title: String,
+    sessionId: String,
     messages: [{
             role: String,
             content: String,
@@ -42,7 +44,8 @@ const completeHistory = new mongoose.Schema({
 });
 const users = new mongoose.Schema({
     username: String,
-    password: String
+    password: String,
+    num_chats: Number
 });
 const episodicMemory = new mongoose.Schema({
     username: String,
