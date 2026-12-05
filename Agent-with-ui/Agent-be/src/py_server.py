@@ -416,7 +416,11 @@ async def execute(request:ExecuteRequest):
             feedback=request.feedback
             session_id=request.sessionId
             json_state=state.model_dump_json()
-            pre_prompt = make_execute_prompt(json_state,feedback)
+            current_function=state.current_function_to_execute.function_name
+            inputs=state.current_function_to_execute.inputs
+            func_output,func_print_output=await extract_output(current_function,inputs)
+
+            pre_prompt = make_execute_prompt(json_state,func_output,func_print_output,feedback)
             if(model == "Qwen3.5-9B-Q4_K_M" or model == "/home/harsh/RAG/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf" or model == "/home/harsh/RAG/models/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf"):
                 prompt = convert_to_qwen_styled_prompt(pre_prompt)
             else:
