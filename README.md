@@ -175,3 +175,11 @@ next to do:
 -added qwen2.5-7b instruct q4_k_m as new llm model because it seems to be better for agentic json generation and also faster
 -added grammer for llm(gbnf_schema)
 -tested with qwen
+
+5 dec 2026:
+- restarted project, added sessionId, integrated opencode go-deepseek v4.1 flash.
+- added dropdown menu to select model
+- some more database changes and some function changes
+- removed openrouter, since not needed right now
+- did testing of application using deepseek-v4.1-flash-medium as llm and worked before /execute step(gotta correct tools for using complete loop)
+- to do next: complete,correct and improve tools and then do testing- find bugs and solve.
