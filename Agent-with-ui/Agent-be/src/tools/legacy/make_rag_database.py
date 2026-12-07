@@ -1,8 +1,8 @@
 import uuid
 import json
 import os
-from tools.rag_functions import dbConnect, split_documents, ingest_documents, load_embedding_model, unload_embedding_model
-from tools.model import clean_memory,load_model
+from tools.legacy.rag_functions import dbConnect, split_documents, ingest_documents, load_embedding_model, unload_embedding_model
+from tools.legacy.model import clean_memory,load_model
 from dotenv import load_dotenv
 from langchain_community.document_loaders import TextLoader, PyMuPDFLoader
 from enum import Enum, auto

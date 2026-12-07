@@ -6,7 +6,7 @@ import sys
 import re
 import json
 import os
-from tools.model import clean_memory
+from tools.legacy.model import clean_memory
 from dotenv import load_dotenv
 
 # --- CONFIG ---

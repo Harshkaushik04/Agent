@@ -3,7 +3,7 @@ import threading
 import signal
 import time
 import sys
-from tools.model import clean_memory
+from tools.legacy.model import clean_memory
 
 # --- GLOBAL STATE ---
 llm_lock = threading.Lock()

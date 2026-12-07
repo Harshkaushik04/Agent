@@ -10,20 +10,20 @@ import signal
 import threading
 import time
 import io
-from tools.search_query_generation import i_search_query_generation
-from tools.file_checker import file_checker
-from tools.generation_from_context import i_generation_from_context
-from tools.html_cleaner import i_html_cleaner
-from tools.make_rag_database import i_make_rag_database
-from tools.merged_files import merge_files
-from tools.model import i_run_model,load_model,clean_memory
-from tools.question_answer import i_question_answer
-from tools.read_file import read_file
-from tools.write_file import write_file
-from tools.retrieval_from_database import i_retrieval_from_database
-from tools.search_engine_1 import i_search_engine_1
-from tools.search_engine_2 import i_search_engine_2
-from tools.summarise import i_summarise
+from tools.legacy.search_query_generation import i_search_query_generation
+from tools.legacy.file_checker import file_checker
+from tools.legacy.generation_from_context import i_generation_from_context
+from tools.legacy.html_cleaner import i_html_cleaner
+from tools.legacy.make_rag_database import i_make_rag_database
+from tools.legacy.merged_files import merge_files
+from tools.legacy.model import i_run_model,load_model,clean_memory
+from tools.legacy.question_answer import i_question_answer
+from tools.legacy.read_file import read_file
+from tools.legacy.write_file import write_file
+from tools.legacy.retrieval_from_database import i_retrieval_from_database
+from tools.legacy.search_engine_1 import i_search_engine_1
+from tools.legacy.search_engine_2 import i_search_engine_2
+from tools.legacy.summarise import i_summarise
 from helper_functions import *
 from openai import OpenAI
 from dotenv import load_dotenv
